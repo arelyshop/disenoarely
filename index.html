@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor de Fotos por Lotes - Arelyshop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .drop-zone-active {
+            border-color: #2563eb;
+            background-color: #eff6ff;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-4xl bg-white rounded-xl shadow-lg p-6 md:p-8">
+        <div class="text-center mb-6">
+            <h1 class="text-3xl font-bold text-gray-900">Editor de Fotos Individual</h1>
+            <p class="text-gray-500 mt-1">Arrastra tus imágenes, personaliza cada una y descarga.</p>
+        </div>
+
+        <!-- Controles de Personalización -->
+        <div class="mb-6">
+            <label for="watermark" class="block text-sm font-medium text-gray-700 mb-1">Texto de Marca de Agua (para todas las fotos)</label>
+            <input type="text" id="watermark" value="Arelyshop.com" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+        </div>
+
+        <!-- Zona para Arrastrar y Soltar -->
+        <div id="dropZone" class="border-4 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer transition-colors duration-300 hover:border-blue-500 hover:bg-blue-50">
+            <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <p class="mt-2 text-lg font-medium text-gray-600">Arrastra y suelta tus fotos aquí</p>
+            <p class="mt-1 text-sm text-gray-500">o haz clic para seleccionar archivos</p>
+            <input type="file" id="fileInput" class="hidden" multiple accept="image/png, image/jpeg, image/webp">
+        </div>
+        
+        <!-- Previsualizaciones de Imagen -->
+        <div id="previews" class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Las tarjetas de imagen se insertarán aquí -->
+        </div>
+
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const watermarkInput = document.getElementById('watermark');
+        const previewsContainer = document.getElementById('previews');
+        
+        // Cargar el icono SVG una sola vez para reutilizarlo
+        const iconImage = new Image();
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3"><path d="M856-390 570-104q-12 12-27 18t-30 6q-15 0-30-6t-27-18L103-457q-11-11-17-25.5T80-513v-287q0-33 23.5-56.5T160-880h287q16 0 31 6.5t26 17.5l352 353q12 12 17.5 27t5.5 30q0 15-5.5 29.5T856-390ZM513-160l286-286-353-354H160v286l353 354ZM260-640q25 0 42.5-17.5T320-700q0-25-17.5-42.5T260-760q-25 0-42.5 17.5T200-700q0 25 17.5 42.5T260-640Zm220 160Z"/></svg>`;
+        iconImage.src = `data:image/svg+xml;base64,${btoa(svgString)}`;
+
+        // --- Eventos ---
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drop-zone-active'); });
+        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('drop-zone-active'); });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drop-zone-active');
+            handleFiles(e.dataTransfer.files);
+        });
+        
+        watermarkInput.addEventListener('input', () => {
+             document.querySelectorAll('#previews > div').forEach(card => {
+                const canvas = card.querySelector('canvas');
+                const priceInput = card.querySelector('input[type="number"]');
+                const imageSrc = card.dataset.imageSrc;
+                if(canvas && priceInput && imageSrc) {
+                     const priceWithCurrency = `Bs. ${priceInput.value || 0}`;
+                     renderCanvas(canvas, imageSrc, priceWithCurrency, watermarkInput.value, iconImage);
+                }
+            });
+        });
+
+        // --- Lógica de la Interfaz ---
+        function handleFiles(files) {
+            previewsContainer.innerHTML = '';
+            const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+
+            imageFiles.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const imageSrc = e.target.result;
+                    
+                    const card = document.createElement('div');
+                    card.className = 'bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col space-y-3 transition-shadow hover:shadow-md';
+                    card.dataset.imageSrc = imageSrc;
+                    card.dataset.fileName = file.name;
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 400; // Resolución para la previsualización
+                    canvas.height = 400;
+                    canvas.className = 'w-full h-auto object-cover rounded-md bg-gray-200';
+                    card.appendChild(canvas);
+                    
+                    const priceLabel = document.createElement('label');
+                    priceLabel.htmlFor = `price-${index}`;
+                    priceLabel.className = 'block text-sm font-medium text-gray-700 w-full';
+                    priceLabel.textContent = 'Precio individual (Bs.):';
+                    card.appendChild(priceLabel);
+
+                    const priceInput = document.createElement('input');
+                    priceInput.type = 'number';
+                    priceInput.id = `price-${index}`;
+                    priceInput.value = '120';
+                    priceInput.className = 'w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500';
+                    priceInput.addEventListener('input', () => {
+                         const priceWithCurrency = `Bs. ${priceInput.value || 0}`;
+                         renderCanvas(canvas, imageSrc, priceWithCurrency, watermarkInput.value, iconImage);
+                    });
+                    card.appendChild(priceInput);
+
+                    const downloadBtn = document.createElement('button');
+                    downloadBtn.textContent = 'Descargar JPG';
+                    downloadBtn.className = 'w-full bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500';
+                    downloadBtn.onclick = async () => {
+                        downloadBtn.textContent = 'Procesando...';
+                        downloadBtn.disabled = true;
+                        
+                        const priceWithCurrency = `Bs. ${priceInput.value || 0}`;
+                        await processAndDownload(imageSrc, file.name, priceWithCurrency, watermarkInput.value, iconImage);
+                        
+                        downloadBtn.textContent = 'Descargar JPG';
+                        downloadBtn.disabled = false;
+                    };
+                    card.appendChild(downloadBtn);
+                    
+                    previewsContainer.appendChild(card);
+                    
+                    // Renderizado inicial de la previsualización
+                    const initialPrice = `Bs. ${priceInput.value || 0}`;
+                    renderCanvas(canvas, imageSrc, initialPrice, watermarkInput.value, iconImage);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        // --- Lógica de Renderizado y Descarga ---
+        async function renderCanvas(canvas, imageSrc, priceText, watermarkText, iconImg) {
+            const ctx = canvas.getContext('2d');
+            const targetSize = canvas.width;
+            
+            const img = new Image();
+            img.src = imageSrc;
+            await img.decode();
+
+            // Rellenar con fondo blanco
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, targetSize, targetSize);
+
+            // Escalar y centrar la imagen
+            const hRatio = targetSize / img.width;
+            const vRatio = targetSize / img.height;
+            const ratio = Math.max(hRatio, vRatio);
+            const centerShift_x = (targetSize - img.width * ratio) / 2;
+            const centerShift_y = (targetSize - img.height * ratio) / 2;
+            ctx.drawImage(img, 0, 0, img.width, img.height, centerShift_x, centerShift_y, img.width * ratio, img.height * ratio);
+            
+            // --- Añadir Marca de Agua ---
+            ctx.save();
+            ctx.translate(targetSize / 2, targetSize / 2);
+            ctx.rotate(-Math.PI / 4);
+            ctx.font = `bold ${targetSize * 0.08}px Inter`; // 8% del tamaño
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(watermarkText, 0, 0);
+            ctx.restore();
+            
+            // --- Añadir Precio ---
+            if (iconImg.complete) {
+                ctx.font = `bold ${targetSize * 0.08}px Inter`;
+                const textMetrics = ctx.measureText(priceText);
+                const iconSize = targetSize * 0.07;
+                const padding = targetSize * 0.02;
+                const borderRadius = targetSize * 0.015;
+
+                const rectHeight = iconSize + (padding * 2);
+                const rectWidth = iconSize + textMetrics.width + (padding * 3);
+                const rectX = (targetSize - rectWidth) / 2;
+                const rectY = targetSize - rectHeight - (targetSize * 0.15);
+
+                ctx.fillStyle = '#DC2626';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.moveTo(rectX + borderRadius, rectY);
+                ctx.lineTo(rectX + rectWidth - borderRadius, rectY);
+                ctx.quadraticCurveTo(rectX + rectWidth, rectY, rectX + rectWidth, rectY + borderRadius);
+                ctx.lineTo(rectX + rectWidth, rectY + rectHeight - borderRadius);
+                ctx.quadraticCurveTo(rectX + rectWidth, rectY + rectHeight, rectX + rectWidth - borderRadius, rectY + rectHeight);
+                ctx.lineTo(rectX + borderRadius, rectY + rectHeight);
+                ctx.quadraticCurveTo(rectX, rectY + rectHeight, rectX, rectY + rectHeight - borderRadius);
+                ctx.lineTo(rectX, rectY + borderRadius);
+                ctx.quadraticCurveTo(rectX, rectY, rectX + borderRadius, rectY);
+                ctx.closePath();
+                ctx.fill();
+                ctx.shadowColor = 'transparent';
+
+                const iconY = rectY + (rectHeight - iconSize) / 2;
+                ctx.drawImage(iconImg, rectX + padding, iconY, iconSize, iconSize);
+
+                ctx.fillStyle = '#e3e3e3';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                const textX = rectX + iconSize + (padding * 2);
+                const textY = rectY + rectHeight / 2;
+                ctx.fillText(priceText, textX, textY);
+            }
+        }
+
+        async function processAndDownload(imageSrc, fileName, priceText, watermarkText, iconImg) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1000;
+            canvas.height = 1000;
+            
+            await renderCanvas(canvas, imageSrc, priceText, watermarkText, iconImg);
+
+            return new Promise((resolve) => {
+                canvas.toBlob(blob => {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    const newName = fileName.substring(0, fileName.lastIndexOf('.')) + '_editado.jpg';
+                    link.download = newName;
+                    link.click();
+                    URL.revokeObjectURL(link.href);
+                    resolve();
+                }, 'image/jpeg', 0.9);
+            });
+        }
+    </script>
+</body>
+</html>
+
+
